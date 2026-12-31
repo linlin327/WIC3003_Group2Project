@@ -14,15 +14,14 @@
 
 #define SELFTEST_MS 1000U       /* INIT: spin slowly for 1 s, then stop */
 
-/* written by the E-Stop ISR, read by the main loop -> volatile */
+/* written by the E-Stop ISR and read by the main loop -> volatile */
 static volatile uint8_t motor_locked = 0U;
 static volatile uint16_t current_us = MOTOR_PULSE_STOP_US;
+static volatile MotorSpeed_t motor_speed = MOTOR_STOP;
+static volatile uint8_t selftest_active = 0U;
+static volatile uint8_t selftest_done = 0U;
 
-static MotorSpeed_t motor_speed = MOTOR_STOP;
-
-static uint8_t selftest_active = 0U;
-static uint8_t selftest_done = 0U;
-static uint32_t selftest_start_ms = 0U;
+static uint32_t selftest_start_ms = 0U;   //main loop only
 
 /* pulse width and speed % for each level, index = MotorSpeed_t */
 static const uint16_t speed_pulse_us[4] = {
@@ -74,12 +73,20 @@ void Motor_Update(uint32_t now_ms){
 }
 
 //called from the EXTI13 E-Stop interrupt (Part 3)
-//only register writes, finishes in well under 1 us
+//only variable and register writes, finishes in well under 1 us
 void Motor_EmergencyStop(void){
 	motor_locked = 1U;
+	motor_speed = MOTOR_STOP;           //reported speed matches the stop
+
+	//cancel a running INIT self test so its 1 s timer cannot act later;
+	//it is marked as finished so the FSM does not wait for it forever
+	selftest_active = 0U;
+	selftest_done = 1U;
+
+	//turn CCR1 preload off so the new value is used at once, without
+	//resetting the counter (no cut or stretched pulse), then write 1.50 ms
+	TIM3->CCMR1 &= ~TIM_CCMR1_OC1PE;
 	TIM3->CCR1 = MOTOR_PULSE_STOP_US;   //1.50 ms = 0 rpm
-	TIM3->EGR = TIM_EGR_UG;             //start a new period now so the
-	                                    //1.50 ms pulse is used at once
 	current_us = MOTOR_PULSE_STOP_US;
 }
 
@@ -91,6 +98,7 @@ void Motor_ClearEmergency(void){
 	motor_locked = 0U;
 	motor_speed = MOTOR_STOP;          //fan is already at 1.50 ms, stays
 	                                   //stopped until the FSM sets a speed
+	TIM3->CCMR1 |= TIM_CCMR1_OC1PE;    //preload back on for normal updates
 
 	if (previous_irq_state == 0U)
 		__enable_irq();
