@@ -18,4 +18,4 @@ void Alarm_Update(uint32_t now_ms);
 uint8_t Alarm_IsEmergencyStopActive(void);
 void Alarm_ClearEmergencyStop(void);
 
-#endif
+#endif /* ALARM_H */
