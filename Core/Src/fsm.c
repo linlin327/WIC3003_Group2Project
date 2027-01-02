@@ -1,5 +1,7 @@
+
 #include "main.h"
 #include "fsm.h"
+#include "motor.h"
 
 static SystemState_t system_state = STATE_INIT;
 static uint32_t state_entry_ms = 0U;
@@ -10,6 +12,12 @@ static void FSM_ChangeState(SystemState_t next)
     {
         system_state = next;
         state_entry_ms = HAL_GetTick();
+
+        /* Start the motor self-test whenever the system enters INIT. */
+        if (next == STATE_INIT)
+        {
+            Motor_StartSelfTest();
+        }
     }
 }
 
@@ -17,12 +25,13 @@ void FSM_Init(void)
 {
     system_state = STATE_INIT;
     state_entry_ms = HAL_GetTick();
+
+    /* Start power-on self-test. */
+    Motor_StartSelfTest();
 }
 
 void FSM_Update(uint16_t gas_ppm, uint8_t estop_active, uint8_t reset_request)
 {
-    uint32_t now = HAL_GetTick();
-
     if (estop_active != 0U)
     {
         FSM_ChangeState(STATE_EMERGENCY_FAULT);
@@ -32,8 +41,11 @@ void FSM_Update(uint16_t gas_ppm, uint8_t estop_active, uint8_t reset_request)
     switch (system_state)
     {
         case STATE_INIT:
-            if ((now - state_entry_ms) >= 1000U)
+            /* Wait until the 1-second motor self-test is complete. */
+            if (Motor_SelfTestDone() != 0U)
+            {
                 FSM_ChangeState(STATE_NORMAL);
+            }
             break;
 
         case STATE_NORMAL:

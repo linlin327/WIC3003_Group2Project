@@ -59,7 +59,7 @@ int main(void)
     MX_GPIO_Init();
     MX_ADC1_Init();
     MX_TIM3_Init();
-    MX_USART3_UART_Init();
+    MX_LPUART1_UART_Init();
 
     Sensor_Init();
     Motor_Init();
@@ -89,8 +89,7 @@ int main(void)
                 reset_request = 1U;
             }
         }
-
-        gas_ppm = ClampGasPPM(Sensor_GetGasPPM());
+				gas_ppm = ClampGasPPM(Sensor_GetGasPPM());
         FSM_Update(gas_ppm, Alarm_IsEmergencyStopActive(), reset_request);
         reset_request = 0U;
 

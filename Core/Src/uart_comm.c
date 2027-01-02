@@ -22,12 +22,12 @@ void UART_Comm_Init(void)
     tx_busy = 0U;
     memset(rx_buffer, 0, sizeof(rx_buffer));
 
-    (void)HAL_UART_Receive_IT(&huart3, &rx_byte, 1U);
+    (void)HAL_UART_Receive_IT(&hlpuart1, &rx_byte, 1U);
 }
 
 void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
 {
-    if (huart->Instance == USART3)
+    if (huart->Instance == LPUART1)
     {
         if (rx_line_ready == 0U)
         {
@@ -47,7 +47,7 @@ void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
                 }
             }
         }
-        (void)HAL_UART_Receive_IT(&huart3, &rx_byte, 1U);
+        (void)HAL_UART_Receive_IT(&hlpuart1, &rx_byte, 1U);
     }
 }
 
@@ -114,21 +114,21 @@ void UART_Comm_SendTelemetry(uint16_t gas_ppm, SystemState_t state, uint8_t esto
         return;
 
     tx_busy = 1U;
-    if (HAL_UART_Transmit_IT(&huart3, (uint8_t *)tx_buffer, (uint16_t)length) != HAL_OK)
+    if (HAL_UART_Transmit_IT(&hlpuart1, (uint8_t *)tx_buffer, (uint16_t)length) != HAL_OK)
         tx_busy = 0U;
 }
 
 void HAL_UART_TxCpltCallback(UART_HandleTypeDef *huart)
 {
-    if (huart->Instance == USART3)
+    if (huart->Instance == LPUART1)
         tx_busy = 0U;
 }
 
 void HAL_UART_ErrorCallback(UART_HandleTypeDef *huart)
 {
-    if (huart->Instance == USART3)
+    if (huart->Instance == LPUART1)
     {
         tx_busy = 0U;
-        (void)HAL_UART_Receive_IT(&huart3, &rx_byte, 1U);
+        (void)HAL_UART_Receive_IT(&hlpuart1, &rx_byte, 1U);
     }
 }
